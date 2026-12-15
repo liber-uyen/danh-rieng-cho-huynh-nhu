@@ -204,6 +204,7 @@
   <span class="hint">✋ open hand — let it all go</span>
   <span class="hint">✊ make a fist — the tree</span>
   <button class="pill" id="toggle-btn" type="button">✨ switch</button>
+  <button class="pill" id="mute-btn" type="button" aria-label="Sound on/off">🔊</button>
 </div>
 
 <div id="intro">
@@ -253,7 +254,7 @@ I will still look at you like you’re the sun.”`,
     'media/image3.jpg',   // bạn ấy ôm cún
   ],
   // Nếu có file media/audio.mp3 thì trang sẽ dùng file đó; nếu không thì phát từ YouTube
-  audioFile: 'media/audio.mp3',
+  audioFile: 'media/audio.m4a',   // My Love Mine All Mine — Mitski (để '' nếu muốn dùng YouTube)
   youtubeId: 'CwGbMYLjIpQ',   // Mitski - My Love Mine All Mine (Official Lyric Video)
   // bài cũ: 'Wg92RrNhB8s' = Ariana Grande - One Last Time (Official Lyric Video)
   particleCount: 7000,
@@ -563,26 +564,41 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && letterOpen) close
 
 // ---------------------------------------------------------------- music
 let ytPlayer = null;
-async function hasLocalAudio() {
-  try { const r = await fetch(CONFIG.audioFile, { method: 'HEAD' }); return r.ok; } catch { return false; }
-}
 let localAudio = null;
-const audioCheck = hasLocalAudio();
-// chuẩn bị YouTube player sớm để khi bấm "Open" thì phát được ngay
-window.onYouTubeIframeAPIReady = () => {
-  ytPlayer = new YT.Player('yt', {
-    videoId: CONFIG.youtubeId,
-    playerVars: { playsinline: 1, controls: 1, rel: 0, loop: 1, playlist: CONFIG.youtubeId, modestbranding: 1 },
-    events: { onReady: (e) => e.target.setVolume(80) },
-  });
-};
-audioCheck.then((ok) => {
-  if (ok) { localAudio = new Audio(CONFIG.audioFile); localAudio.loop = true; $('music').remove(); return; }
+let useYoutube = !CONFIG.audioFile;
+const muteBtn = $('mute-btn');
+function loadYoutube() {
+  useYoutube = true;
+  localAudio = null;
+  muteBtn.remove();
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('yt', {
+      videoId: CONFIG.youtubeId,
+      playerVars: { playsinline: 1, controls: 1, rel: 0, loop: 1, playlist: CONFIG.youtubeId, modestbranding: 1 },
+      events: { onReady: (e) => { e.target.setVolume(80); if (started) e.target.playVideo(); } },
+    });
+  };
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+  if (started) $('music').classList.add('on');
+}
+if (CONFIG.audioFile) {
+  // file nhạc riêng: không quảng cáo, không cần YouTube
+  localAudio = new Audio(CONFIG.audioFile);
+  localAudio.loop = true;
+  localAudio.preload = 'auto';
+  $('music').style.display = 'none';
+  localAudio.addEventListener('error', loadYoutube, { once: true }); // thiếu file thì quay về YouTube
+} else {
+  loadYoutube();
+}
+muteBtn.addEventListener('click', () => {
+  if (!localAudio) return;
+  localAudio.muted = !localAudio.muted;
+  muteBtn.textContent = localAudio.muted ? '🔇' : '🔊';
 });
 function startMusic() {
   if (localAudio) { localAudio.play().catch(() => {}); return; }
-  if (ytPlayer && ytPlayer.playVideo) { ytPlayer.playVideo(); }
+  if (ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo();
   $('music').classList.add('on');
 }
 
